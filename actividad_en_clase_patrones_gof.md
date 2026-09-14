@@ -1,5 +1,8 @@
 # Actividad en clase — ¿Qué está pasando aquí?
-
+## **Nombres :** Cristian David Nuñez Cambron
+## Cristian Mercado Martin
+## Joel Josafat Hernandez Saucedo
+## Kevin Alejando Cuevas Crisantos
 ## Paso 1 — Cuenten el inconveniente con sus palabras
 
 | # | Cuál es el inconveniente principal (una frase) | Qué está cambiando o va a cambiar | Qué no debería reescribirse cada vez | Qué se mezcló que no debía |

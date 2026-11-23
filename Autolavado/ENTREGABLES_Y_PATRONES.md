@@ -1,4 +1,4 @@
-# 🏛️ Documentación de Entregables y Análisis de Patrones de Diseño
+# Documentación de Entregables y Análisis de Patrones de Diseño
 > **Proyecto 1 (Individual) — Dominio: Autolavado**  
 > *Arquitectura Monolítica Modular en Django + SQLite + Machine Learning (`scikit-learn`/`joblib`) + Reglas de Negocio (`Strategy`) + Cliente Móvil Multiplataforma en Flutter (`MVC`).*
 

@@ -1,0 +1,186 @@
+"""
+Controladores HTTP de la API REST (integrados al Patrón Front Controller).
+Exponen los endpoints JSON consumidos por la aplicación móvil Flutter:
+- GET  /api/catalogo/?q=texto
+- GET  /api/catalogo/<int:pk>/
+- POST /api/recomendar/
+- GET  /api/ordenes/<str:folio>/
+- GET  /api/ordenes/
+"""
+import json
+from django.http import HttpRequest, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+
+from .recommender_service import RecomendadorAutolavadoService
+from .repositories import CatalogoRepository, OrdenLavadoRepository
+
+
+def _parsear_booleano(valor) -> bool:
+    """Convierte valores bool, int (0/1) o cadenas ('true'/'false'/'1'/'0') a booleano."""
+    if isinstance(valor, bool):
+        return valor
+    if isinstance(valor, (int, float)):
+        return int(valor) != 0
+    if isinstance(valor, str):
+        return valor.strip().lower() in ('true', '1', 'si', 'sí', 'yes')
+    return False
+
+
+@require_http_methods(['GET'])
+def catalogo_list_view(request: HttpRequest) -> JsonResponse:
+    """
+    GET /api/catalogo/?q=texto
+    Lista todos los paquetes de servicio o los filtra según el parámetro ?q=.
+    """
+    query = request.GET.get('q', '')
+    paquetes = CatalogoRepository.filtrar_por_busqueda(query)
+    data = [paquete.to_dict() for paquete in paquetes]
+    return JsonResponse(data, safe=False, status=200)
+
+
+@require_http_methods(['GET'])
+def catalogo_detail_view(request: HttpRequest, pk: int) -> JsonResponse:
+    """
+    GET /api/catalogo/<int:pk>/
+    Devuelve el detalle de un paquete de servicio específico por su ID.
+    """
+    paquete = CatalogoRepository.obtener_por_id(pk)
+    if not paquete:
+        return JsonResponse(
+            {'error': f'No se encontró el paquete de servicio con ID {pk}.'},
+            status=404,
+        )
+    return JsonResponse(paquete.to_dict(), status=200)
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+def recomendar_y_crear_orden_view(request: HttpRequest) -> JsonResponse:
+    """
+    POST /api/recomendar/
+    Recibe JSON con los datos del cliente y las 5 variables de entrada del vehículo
+    (soporta formato plano o anidado dentro de la llave 'entradas').
+    Ejecuta el modelo RandomForest (.joblib) + cadena de reglas Strategy,
+    registra la OrdenLavado en SQLite con folio único (LAV-XXXXXX) y devuelve
+    el contrato JSON completo con código HTTP 201.
+    """
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'error': 'El cuerpo de la petición no contiene un JSON válido.'},
+            status=400,
+        )
+
+    nombre_cliente = str(payload.get('nombre_cliente', '')).strip()
+    placas = str(payload.get('placas', '')).strip().upper()
+
+    if not nombre_cliente:
+        return JsonResponse(
+            {'error': "El campo 'nombre_cliente' es obligatorio."},
+            status=400,
+        )
+    if not placas:
+        return JsonResponse(
+            {'error': "El campo 'placas' es obligatorio."},
+            status=400,
+        )
+
+    fuente_entradas = payload.get('entradas') if isinstance(payload.get('entradas'), dict) else payload
+
+    try:
+        tamano_vehiculo = int(fuente_entradas['tamano_vehiculo'])
+        nivel_suciedad = int(fuente_entradas['nivel_suciedad'])
+        dias_sin_lavar = int(fuente_entradas['dias_sin_lavar'])
+        tiene_pelo_mascota = _parsear_booleano(fuente_entradas.get('tiene_pelo_mascota', False))
+        tiempo_disponible_min = int(fuente_entradas['tiempo_disponible_min'])
+    except (KeyError, TypeError, ValueError) as exc:
+        return JsonResponse(
+            {
+                'error': (
+                    'Faltan campos de entrada o su formato es inválido. Se requieren: '
+                    'tamano_vehiculo (1-4), nivel_suciedad (1-5), dias_sin_lavar (>=0), '
+                    'tiene_pelo_mascota (bool/0/1) y tiempo_disponible_min (>0).'
+                ),
+                'detalle': str(exc),
+            },
+            status=400,
+        )
+
+    if not (1 <= tamano_vehiculo <= 4):
+        return JsonResponse(
+            {'error': "El campo 'tamano_vehiculo' debe estar entre 1 (Compacto) y 4 (Pickup/Van)."},
+            status=400,
+        )
+    if not (1 <= nivel_suciedad <= 5):
+        return JsonResponse(
+            {'error': "El campo 'nivel_suciedad' debe estar en la escala de 1 a 5."},
+            status=400,
+        )
+    if dias_sin_lavar < 0:
+        return JsonResponse(
+            {'error': "El campo 'dias_sin_lavar' no puede ser negativo."},
+            status=400,
+        )
+    if tiempo_disponible_min <= 0:
+        return JsonResponse(
+            {'error': "El campo 'tiempo_disponible_min' debe ser mayor a 0 minutos."},
+            status=400,
+        )
+
+    entradas = {
+        'tamano_vehiculo': tamano_vehiculo,
+        'nivel_suciedad': nivel_suciedad,
+        'dias_sin_lavar': dias_sin_lavar,
+        'tiene_pelo_mascota': tiene_pelo_mascota,
+        'tiempo_disponible_min': tiempo_disponible_min,
+    }
+
+    servicio_recomendador = RecomendadorAutolavadoService()
+    resultado_recomendacion = servicio_recomendador.recomendar(entradas)
+
+    codigo_recomendado = resultado_recomendacion['clase_recomendada']
+    paquete_servicio = CatalogoRepository.obtener_por_codigo(codigo_recomendado)
+    if not paquete_servicio:
+        return JsonResponse(
+            {'error': f"El paquete recomendado '{codigo_recomendado}' no existe en el catálogo."},
+            status=500,
+        )
+
+    orden = OrdenLavadoRepository.crear_orden(
+        nombre_cliente=nombre_cliente,
+        placas=placas,
+        entradas=entradas,
+        recomendacion=resultado_recomendacion,
+        paquete_servicio=paquete_servicio,
+    )
+
+    return JsonResponse(orden.to_contract_dict(), status=201)
+
+
+@require_http_methods(['GET'])
+def orden_por_folio_view(request: HttpRequest, folio: str) -> JsonResponse:
+    """
+    GET /api/ordenes/<str:folio>/
+    Consulta una orden registrada por su folio único (ej. LAV-8F3A12).
+    """
+    orden = OrdenLavadoRepository.obtener_por_folio(folio)
+    if not orden:
+        return JsonResponse(
+            {'error': f"No se encontró ninguna orden registrada con el folio '{folio}'."},
+            status=404,
+        )
+    return JsonResponse(orden.to_contract_dict(), status=200)
+
+
+@require_http_methods(['GET'])
+def ordenes_recientes_view(request: HttpRequest) -> JsonResponse:
+    """
+    GET /api/ordenes/
+    Lista las órdenes de lavado más recientes registradas en SQLite.
+    """
+    ordenes = OrdenLavadoRepository.listar_recientes(limite=25)
+    data = [orden.to_contract_dict() for orden in ordenes]
+    return JsonResponse(data, safe=False, status=200)
+

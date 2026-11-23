@@ -1,0 +1,23 @@
+name: autolavado_app
+description: >-
+  Aplicación multiplataforma en Flutter para el Proyecto 1 (Individual) - Dominio Autolavado.
+  Consume la API REST JSON de Django (Catálogo, Recomendador ML + Reglas Strategy y Órdenes por Folio).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+

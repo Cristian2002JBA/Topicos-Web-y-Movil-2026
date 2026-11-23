@@ -1,0 +1,188 @@
+# 🚗 Sistema Inteligente de Autolavado — Proyecto 1 (Individual)
+
+Sistema integral de **Catálogo de Paquetes de Lavado**, **Recomendador Híbrido (Machine Learning `.joblib` + Reglas de Negocio con Patrón Strategy)** y **Registro/Consulta de Órdenes con Folio Único (`LAV-XXXXXX`)**.
+
+Construido bajo una arquitectura monolítica modular en **Django + SQLite (`db.sqlite3`) + scikit-learn (`RandomForestClassifier`)** consumida mediante **API REST JSON** por una aplicación multiplataforma en **Flutter (MVC)**.
+
+---
+
+## 📁 Estructura del Repositorio
+
+```text
+Autolavado/
+├── README.md                           # Guía de instalación, ejecución y pruebas con curl
+├── ENTREGABLES_Y_PATRONES.md           # Entregables 4, 5 y 6 (Patrones GoF/PoEAA, Casos y Comparativa)
+├── autolavado_backend/                 # Monolito Django + SQLite + ML (.joblib)
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── db.sqlite3                      # Base de datos relacional SQLite
+│   ├── config/                         # Configuración global y Front Controller raíz
+│   │   ├── settings.py
+│   │   ├── middleware.py               # OpenCorsMiddleware (Intercepting Filter para CORS)
+│   │   ├── urls.py                     # Front Controller principal (/api/ -> lavados.urls)
+│   │   ├── wsgi.py
+│   │   └── asgi.py
+│   ├── ml/                             # Pipeline de Machine Learning
+│   │   ├── train_model.py              # Generador de dataset sintético (800 filas) y entrenamiento
+│   │   └── recomendador_autolavado.joblib  # Artefacto serializado (model, features, classes, version)
+│   └── lavados/                        # Aplicación de dominio de Autolavado
+│       ├── models.py                   # PaqueteServicio y OrdenLavado
+│       ├── repositories.py             # Patrón Repository (CatalogoRepository, OrdenLavadoRepository)
+│       ├── recommender_service.py      # Patrón Strategy (3 reglas operativas) + Caché Singleton .joblib
+│       ├── views.py                    # Vistas REST JSON (/api/catalogo/, /api/recomendar/, /api/ordenes/)
+│       ├── urls.py                     # Despacho de rutas de la API
+│       ├── seed.py                     # Script poblador de los 4 paquetes y 3 órdenes demostrativas
+│       ├── tests.py                    # Pruebas unitarias de reglas Strategy y endpoints REST
+│       └── management/commands/
+│           └── seed_catalogo.py        # Comando: python manage.py seed_catalogo
+└── autolavado_app/                     # Aplicación Móvil / Multiplataforma en Flutter (MVC)
+    ├── pubspec.yaml
+    └── lib/
+        ├── main.dart                   # Punto de entrada de la aplicación
+        ├── models/                     # Capa Modelo (Serialización JSON pura)
+        │   ├── paquete_servicio.dart
+        │   └── orden_lavado.dart
+        ├── services/                   # Cliente HTTP con URL editable en tiempo de ejecución y timeouts
+        │   └── api_client.dart
+        ├── controllers/                # Coordinador de estado MVC (ChangeNotifier)
+        │   └── autolavado_controller.dart
+        └── views/                      # Capa Vista (StatefulWidget + ListenableBuilder)
+            ├── home_view.dart
+            ├── catalogo_view.dart
+            ├── formulario_recomendacion_view.dart
+            ├── resultado_confirmacion_view.dart
+            └── consulta_folio_view.dart
+```
+
+---
+
+## ⚙️ 1. Instrucciones Paso a Paso — Backend (Django + ML + SQLite)
+
+### Paso 1.1: Ubicarse en la carpeta del backend e instalar dependencias
+```powershell
+cd autolavado_backend
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### Paso 1.2: Entrenar / Regenerar el modelo de Machine Learning (`.joblib`)
+Genera un dataset sintético reproducible de **800 registros** (`seed=42`), entrena el `RandomForestClassifier` y guarda el diccionario con llaves `model`, `features`, `classes` y `version` en `ml/recomendador_autolavado.joblib`:
+```powershell
+python ml/train_model.py
+```
+
+### Paso 1.3: Ejecutar las migraciones en SQLite (`db.sqlite3`)
+```powershell
+python manage.py migrate
+```
+
+### Paso 1.4: Poblar el catálogo inicial y las órdenes de demostración (Seed)
+Inserta los 4 paquetes oficiales (`express`, `basico`, `detallado_interior`, `premium_completo`) y registra 3 órdenes de ejemplo (incluyendo el folio `LAV-8F3A12`):
+```powershell
+python manage.py seed_catalogo
+```
+*(Alternativamente puedes ejecutar `python -m lavados.seed`).*
+
+### Paso 1.5: Ejecutar las pruebas automatizadas del backend
+```powershell
+python manage.py test
+```
+
+### Paso 1.6: Levantar el servidor de desarrollo de Django
+```powershell
+python manage.py runserver 0.0.0.0:8000
+```
+El servidor quedará escuchando en `http://127.0.0.1:8000` (y accesible desde el emulador Android en `http://10.0.2.2:8000`).
+
+---
+
+## 📱 2. Instrucciones Paso a Paso — Aplicación Móvil (Flutter)
+
+En una nueva terminal, entra a la carpeta `autolavado_app/`:
+
+```powershell
+cd autolavado_app
+flutter pub get
+flutter run
+```
+
+### Configuración de Red en Tiempo de Ejecución:
+- En la barra superior (`AppBar`) de la app Flutter encontrarás el botón de red (**icono de conector Ethernet**).
+- Al pulsarlo puedes cambiar en tiempo de ejecución la URL base sin recompilar la app:
+  - **Escritorio / Web / iOS Simulator:** `http://127.0.0.1:8000`
+  - **Emulador Android:** `http://10.0.2.2:8000`
+  - **Dispositivo físico en red local:** `http://<TU_IP_LOCAL>:8000`
+
+---
+
+## 🧪 3. Comandos `curl` de Prueba para Todos los Endpoints
+
+### 3.1 Listar todos los paquetes del catálogo (`GET /api/catalogo/`)
+```bash
+curl -X GET "http://127.0.0.1:8000/api/catalogo/" -H "Accept: application/json"
+```
+
+### 3.2 Filtrar paquetes del catálogo por búsqueda (`GET /api/catalogo/?q=texto`)
+```bash
+curl -X GET "http://127.0.0.1:8000/api/catalogo/?q=interior" -H "Accept: application/json"
+```
+
+### 3.3 Consultar el detalle de un paquete por ID (`GET /api/catalogo/<id>/`)
+```bash
+curl -X GET "http://127.0.0.1:8000/api/catalogo/1/" -H "Accept: application/json"
+```
+
+### 3.4 Recomendar paquete y crear orden — Caso 1: `ReglaTiempoLimiteStrategy` (`POST /api/recomendar/`)
+El modelo `RandomForestClassifier` predice `premium_completo` por tratarse de una SUV (`tamano_vehiculo=3`) con lodo extremo (`nivel_suciedad=5`) y `35` días sin lavar, pero como `tiempo_disponible_min=20` (< 30 min), la regla de negocio corrige la decisión a `express`:
+```bash
+curl -X POST "http://127.0.0.1:8000/api/recomendar/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre_cliente": "Juan Pérez",
+    "placas": "ABC-123-A",
+    "tamano_vehiculo": 3,
+    "nivel_suciedad": 5,
+    "dias_sin_lavar": 35,
+    "tiene_pelo_mascota": false,
+    "tiempo_disponible_min": 20
+  }'
+```
+
+### 3.5 Recomendar paquete y crear orden — Caso 2: `ReglaPeloMascotaStrategy` (`POST /api/recomendar/`)
+El modelo predice `basico` para un Sedán con suciedad ligera (`nivel_suciedad=2`) y `10` días sin lavar, pero al tener pelo de mascota (`tiene_pelo_mascota=true`) y `tiempo_disponible_min=75` (>= 60 min), la regla corrige la decisión a `detallado_interior`:
+```bash
+curl -X POST "http://127.0.0.1:8000/api/recomendar/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre_cliente": "María Fernanda Gómez",
+    "placas": "JKL-789-B",
+    "tamano_vehiculo": 2,
+    "nivel_suciedad": 2,
+    "dias_sin_lavar": 10,
+    "tiene_pelo_mascota": true,
+    "tiempo_disponible_min": 75
+  }'
+```
+
+### 3.6 Recomendar paquete y crear orden — Caso 3: `ReglaLodoPesadoPickupStrategy` (`POST /api/recomendar/`)
+Para una Pickup (`tamano_vehiculo=4`) con suciedad extrema (`nivel_suciedad=5`), `12` días sin lavar y `120` min disponibles (>= 100 min), el modelo predice `detallado_interior`, pero la regla de lodo pesado lo corrige a `premium_completo`:
+```bash
+curl -X POST "http://127.0.0.1:8000/api/recomendar/" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre_cliente": "Roberto Hernández",
+    "placas": "TRK-554-Z",
+    "tamano_vehiculo": 4,
+    "nivel_suciedad": 5,
+    "dias_sin_lavar": 12,
+    "tiene_pelo_mascota": false,
+    "tiempo_disponible_min": 120
+  }'
+```
+
+### 3.7 Consultar una orden guardada por su Folio único (`GET /api/ordenes/<folio>/`)
+```bash
+curl -X GET "http://127.0.0.1:8000/api/ordenes/LAV-8F3A12/" -H "Accept: application/json"
+```
+

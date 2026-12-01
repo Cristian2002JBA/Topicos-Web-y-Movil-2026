@@ -1,17 +1,17 @@
-# 🚗 Sistema Inteligente de Autolavado — Proyecto 1 (Individual)
+# Sistema Inteligente de Autolavado — Proyectos 1 y 2 (Individual)
 
-Sistema integral de **Catálogo de Paquetes de Lavado**, **Recomendador Híbrido (Machine Learning `.joblib` + Reglas de Negocio con Patrón Strategy)** y **Registro/Consulta de Órdenes con Folio Único (`LAV-XXXXXX`)**.
+Sistema integral de **Catálogo de Paquetes de Lavado**, **Recomendador Híbrido (Machine Learning `.joblib` + Reglas de Negocio con Patrón Strategy)**, **Registro/Consulta de Órdenes con Folio Único (`LAV-XXXXXX`)** y **Asistente Inteligente para el Comprador (Proyecto 2 con NLP TF-IDF + Regresión Logística y Patrón Adapter)**.
 
-Construido bajo una arquitectura monolítica modular en **Django + SQLite (`db.sqlite3`) + scikit-learn (`RandomForestClassifier`)** consumida mediante **API REST JSON** por una aplicación multiplataforma en **Flutter (MVC)**.
+Construido bajo una arquitectura monolítica modular en **Django + SQLite (`db.sqlite3`) + scikit-learn** consumida mediante **API REST JSON** por una aplicación multiplataforma en **Flutter (MVC)**.
 
 ---
 
-## 📁 Estructura del Repositorio
+## Estructura del Repositorio
 
 ```text
 Autolavado/
 ├── README.md                           # Guía de instalación, ejecución y pruebas con curl
-├── ENTREGABLES_Y_PATRONES.md           # Entregables 4, 5 y 6 (Patrones GoF/PoEAA, Casos y Comparativa)
+├── ENTREGABLES_Y_PATRONES.md           # Entregables Proyecto 1 y Proyecto 2 (Patrones GoF/PoEAA)
 ├── autolavado_backend/                 # Monolito Django + SQLite + ML (.joblib)
 │   ├── manage.py
 │   ├── requirements.txt
@@ -22,17 +22,20 @@ Autolavado/
 │   │   ├── urls.py                     # Front Controller principal (/api/ -> lavados.urls)
 │   │   ├── wsgi.py
 │   │   └── asgi.py
-│   ├── ml/                             # Pipeline de Machine Learning
-│   │   ├── train_model.py              # Generador de dataset sintético (800 filas) y entrenamiento
-│   │   └── recomendador_autolavado.joblib  # Artefacto serializado (model, features, classes, version)
+│   ├── ml/                             # Pipelines de Machine Learning
+│   │   ├── train_model.py              # Entrenamiento del Recomendador (Proyecto 1)
+│   │   ├── recomendador_autolavado.joblib  # Modelo RandomForestClassifier
+│   │   ├── train_assistant.py          # Entrenamiento del Asistente NLP (Proyecto 2)
+│   │   └── modelo_asistente.joblib     # Pipeline TfidfVectorizer + LogisticRegression
 │   └── lavados/                        # Aplicación de dominio de Autolavado
 │       ├── models.py                   # PaqueteServicio y OrdenLavado
 │       ├── repositories.py             # Patrón Repository (CatalogoRepository, OrdenLavadoRepository)
 │       ├── recommender_service.py      # Patrón Strategy (3 reglas operativas) + Caché Singleton .joblib
-│       ├── views.py                    # Vistas REST JSON (/api/catalogo/, /api/recomendar/, /api/ordenes/)
+│       ├── assistant_service.py        # Patrón Adapter (AsistenteRespuestaAdapter) + AsistenteAutolavadoService
+│       ├── views.py                    # Vistas REST JSON (/api/catalogo/, /api/recomendar/, /api/ordenes/, /api/asistente/)
 │       ├── urls.py                     # Despacho de rutas de la API
 │       ├── seed.py                     # Script poblador de los 4 paquetes y 3 órdenes demostrativas
-│       ├── tests.py                    # Pruebas unitarias de reglas Strategy y endpoints REST
+│       ├── tests.py                    # Pruebas unitarias y de integración (Proyecto 1 + Proyecto 2)
 │       └── management/commands/
 │           └── seed_catalogo.py        # Comando: python manage.py seed_catalogo
 └── autolavado_app/                     # Aplicación Móvil / Multiplataforma en Flutter (MVC)
@@ -41,7 +44,8 @@ Autolavado/
         ├── main.dart                   # Punto de entrada de la aplicación
         ├── models/                     # Capa Modelo (Serialización JSON pura)
         │   ├── paquete_servicio.dart
-        │   └── orden_lavado.dart
+        │   ├── orden_lavado.dart
+        │   └── mensaje_asistente.dart
         ├── services/                   # Cliente HTTP con URL editable en tiempo de ejecución y timeouts
         │   └── api_client.dart
         ├── controllers/                # Coordinador de estado MVC (ChangeNotifier)
@@ -51,12 +55,13 @@ Autolavado/
             ├── catalogo_view.dart
             ├── formulario_recomendacion_view.dart
             ├── resultado_confirmacion_view.dart
-            └── consulta_folio_view.dart
+            ├── consulta_folio_view.dart
+            └── chat_asistente_view.dart
 ```
 
 ---
 
-## ⚙️ 1. Instrucciones Paso a Paso — Backend (Django + ML + SQLite)
+## 1. Instrucciones Paso a Paso — Backend (Django + ML + SQLite)
 
 ### Paso 1.1: Ubicarse en la carpeta del backend e instalar dependencias
 ```powershell
@@ -66,10 +71,15 @@ python -m venv venv
 pip install -r requirements.txt
 ```
 
-### Paso 1.2: Entrenar / Regenerar el modelo de Machine Learning (`.joblib`)
-Genera un dataset sintético reproducible de **800 registros** (`seed=42`), entrena el `RandomForestClassifier` y guarda el diccionario con llaves `model`, `features`, `classes` y `version` en `ml/recomendador_autolavado.joblib`:
+### Paso 1.2: Entrenar / Regenerar los modelos de Machine Learning (`.joblib`)
+1. **Modelo Recomendador (Proyecto 1):** Genera un dataset sintético reproducible de **800 registros** (`seed=42`), entrena el `RandomForestClassifier` y guarda `ml/recomendador_autolavado.joblib`:
 ```powershell
 python ml/train_model.py
+```
+
+2. **Modelo Asistente Inteligente (Proyecto 2):** Entrena el `Pipeline` (`TfidfVectorizer` + `LogisticRegression`) con un dataset balanceado en español de **144 ejemplos** (6 intenciones), imprime `accuracy` y `classification_report`, y guarda `ml/modelo_asistente.joblib`:
+```powershell
+python ml/train_assistant.py
 ```
 
 ### Paso 1.3: Ejecutar las migraciones en SQLite (`db.sqlite3`)
@@ -97,7 +107,7 @@ El servidor quedará escuchando en `http://127.0.0.1:8000` (y accesible desde el
 
 ---
 
-## 📱 2. Instrucciones Paso a Paso — Aplicación Móvil (Flutter)
+## 2. Instrucciones Paso a Paso — Aplicación Móvil (Flutter)
 
 En una nueva terminal, entra a la carpeta `autolavado_app/`:
 
@@ -116,7 +126,7 @@ flutter run
 
 ---
 
-## 🧪 3. Comandos `curl` de Prueba para Todos los Endpoints
+## 3. Comandos `curl` de Prueba para Todos los Endpoints
 
 ### 3.1 Listar todos los paquetes del catálogo (`GET /api/catalogo/`)
 ```bash
@@ -186,3 +196,39 @@ curl -X POST "http://127.0.0.1:8000/api/recomendar/" \
 curl -X GET "http://127.0.0.1:8000/api/ordenes/LAV-8F3A12/" -H "Accept: application/json"
 ```
 
+
+### 3.8 Asistente Inteligente (`POST /api/asistente/`) — Saludo y ayuda
+```bash
+curl -X POST "http://127.0.0.1:8000/api/asistente/" \
+  -H "Content-Type: application/json" \
+  -d '{"mensaje": "Hola buenos dias, que puedes hacer por mi?"}'
+```
+
+### 3.9 Asistente Inteligente (`POST /api/asistente/`) — Consulta de folio existente
+```bash
+curl -X POST "http://127.0.0.1:8000/api/asistente/" \
+  -H "Content-Type: application/json" \
+  -d '{"mensaje": "Cual es el estado del folio LAV-8F3A12?"}'
+```
+
+### 3.10 Asistente Inteligente (`POST /api/asistente/`) — Consulta de catálogo
+```bash
+curl -X POST "http://127.0.0.1:8000/api/asistente/" \
+  -H "Content-Type: application/json" \
+  -d '{"mensaje": "Cuales son los precios y duracion de los paquetes del catalogo?"}'
+```
+
+### 3.11 Asistente Inteligente (`POST /api/asistente/`) — Solicitud de recomendación
+El asistente no inventa un paquete ni reemplaza al recomendador; responde con `accion_sugerida: "recomendar"` y remite a `POST /api/recomendar/`:
+```bash
+curl -X POST "http://127.0.0.1:8000/api/asistente/" \
+  -H "Content-Type: application/json" \
+  -d '{"mensaje": "Que paquete de lavado me recomiendas para mi camioneta?"}'
+```
+
+### 3.12 Asistente Inteligente (`POST /api/asistente/`) — Fuera de dominio
+```bash
+curl -X POST "http://127.0.0.1:8000/api/asistente/" \
+  -H "Content-Type: application/json" \
+  -d '{"mensaje": "Como va a estar el clima hoy y va a llover?"}'
+```

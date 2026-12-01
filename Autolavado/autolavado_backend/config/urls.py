@@ -18,6 +18,7 @@ def root_status_view(request):
             'recomendar_y_crear_orden': 'POST /api/recomendar/',
             'consultar_orden_por_folio': '/api/ordenes/<folio>/',
             'listar_ordenes': '/api/ordenes/',
+            'asistente': 'POST /api/asistente/',
         },
     })
 

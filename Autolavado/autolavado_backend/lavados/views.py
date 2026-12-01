@@ -12,6 +12,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from .assistant_service import AsistenteAutolavadoService
 from .recommender_service import RecomendadorAutolavadoService
 from .repositories import CatalogoRepository, OrdenLavadoRepository
 
@@ -183,4 +184,32 @@ def ordenes_recientes_view(request: HttpRequest) -> JsonResponse:
     ordenes = OrdenLavadoRepository.listar_recientes(limite=25)
     data = [orden.to_contract_dict() for orden in ordenes]
     return JsonResponse(data, safe=False, status=200)
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+def asistente_chat_view(request: HttpRequest) -> JsonResponse:
+    """
+    POST /api/asistente/
+    Recibe {"mensaje": "..."}, valida que no venga vacío, ejecuta el clasificador
+    de intenciones (.joblib) junto con AsistenteRespuestaAdapter y retorna el JSON uniforme.
+    """
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'error': 'El cuerpo de la petición no contiene un JSON válido.'},
+            status=400,
+        )
+
+    mensaje = str(payload.get('mensaje', '')).strip()
+    if not mensaje:
+        return JsonResponse(
+            {'error': "El campo 'mensaje' es obligatorio y no puede estar vacío."},
+            status=400,
+        )
+
+    servicio_asistente = AsistenteAutolavadoService()
+    respuesta_adaptada = servicio_asistente.responder(mensaje)
+    return JsonResponse(respuesta_adaptada, status=200)
 

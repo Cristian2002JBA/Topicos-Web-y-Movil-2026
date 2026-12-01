@@ -75,18 +75,13 @@ class CatalogoRepository:
                 )
 
     @staticmethod
-    def listar_paquetes() -> QuerySet[PaqueteServicio]:
-        """Retorna todos los paquetes del catálogo ordenados por precio."""
+    def listar_paquetes(query: str | None = None) -> QuerySet[PaqueteServicio]:
+        """
+        Retorna los paquetes del catálogo ordenados por precio.
+        Si recibe `query` con texto, filtra por código, nombre o descripción.
+        """
         CatalogoRepository.asegurar_catalogo_base()
-        return PaqueteServicio.objects.all().order_by('precio')
-
-    @staticmethod
-    def filtrar_por_busqueda(query: str | None = None) -> QuerySet[PaqueteServicio]:
-        """
-        Filtra los paquetes del catálogo por coincidencia parcial en código,
-        nombre o descripción (?q=texto).
-        """
-        qs = CatalogoRepository.listar_paquetes()
+        qs = PaqueteServicio.objects.all().order_by('precio')
         if query and query.strip():
             termino = query.strip()
             qs = qs.filter(
@@ -95,6 +90,14 @@ class CatalogoRepository:
                 | Q(descripcion__icontains=termino)
             )
         return qs
+
+    @staticmethod
+    def filtrar_por_busqueda(query: str | None = None) -> QuerySet[PaqueteServicio]:
+        """
+        Filtra los paquetes del catálogo por coincidencia parcial en código,
+        nombre o descripción (?q=texto).
+        """
+        return CatalogoRepository.listar_paquetes(query)
 
     @staticmethod
     def obtener_por_id(paquete_id: int) -> PaqueteServicio | None:

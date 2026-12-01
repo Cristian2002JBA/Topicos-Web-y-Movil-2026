@@ -76,4 +76,5 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Ruta del artefacto de Machine Learning (.joblib)
 ML_MODEL_PATH = BASE_DIR / 'ml' / 'recomendador_autolavado.joblib'
+ML_ASSISTANT_MODEL_PATH = BASE_DIR / 'ml' / 'modelo_asistente.joblib'
 

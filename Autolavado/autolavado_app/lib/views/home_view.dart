@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/autolavado_controller.dart';
 import 'catalogo_view.dart';
+import 'chat_asistente_view.dart';
 import 'consulta_folio_view.dart';
 import 'formulario_recomendacion_view.dart';
 
@@ -95,6 +96,26 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
+  void _manejarAccionAsistente(String accion, String? folio) {
+    setState(() {
+      switch (accion) {
+        case 'catalogo':
+          _indiceActual = 0;
+          break;
+        case 'recomendar':
+          _indiceActual = 1;
+          break;
+        case 'consulta_folio':
+          _indiceActual = 2;
+          break;
+      }
+    });
+
+    if (accion == 'consulta_folio' && folio != null && folio.isNotEmpty) {
+      widget.controller.buscarPorFolio(folio);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final paginas = [
@@ -108,6 +129,10 @@ class _HomeViewState extends State<HomeView> {
       ),
       FormularioRecomendacionView(controller: widget.controller),
       ConsultaFolioView(controller: widget.controller),
+      ChatAsistenteView(
+        controller: widget.controller,
+        onAccionSugerida: _manejarAccionAsistente,
+      ),
     ];
 
     return Scaffold(
@@ -159,6 +184,11 @@ class _HomeViewState extends State<HomeView> {
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long_rounded),
             label: 'Consultar Folio',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.smart_toy_outlined),
+            selectedIcon: Icon(Icons.smart_toy_rounded),
+            label: 'Asistente',
           ),
         ],
       ),

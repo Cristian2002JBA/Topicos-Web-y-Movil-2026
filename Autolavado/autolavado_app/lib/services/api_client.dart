@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/mensaje_asistente.dart';
 import '../models/orden_lavado.dart';
 import '../models/paquete_servicio.dart';
 
@@ -222,6 +223,45 @@ class ApiClient extends ChangeNotifier {
     } catch (e) {
       throw ApiException(
         'Error de red al consultar el folio $folioLimpio: $e',
+      );
+    }
+  }
+
+  /// POST /api/asistente/
+  /// Envía el mensaje del usuario al asistente inteligente en Django y retorna
+  /// la respuesta estructurada por AsistenteRespuestaAdapter.
+  Future<RespuestaAsistente> enviarMensajeAsistente(String mensaje) async {
+    final uri = _buildUri('/api/asistente/');
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json; charset=UTF-8',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'mensaje': mensaje.trim()}),
+          )
+          .timeout(timeoutDuration);
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        return RespuestaAsistente.fromJson(decoded);
+      } else {
+        throw ApiException(
+          _extraerMensajeError(response, 'No se pudo obtener respuesta del asistente.'),
+          statusCode: response.statusCode,
+        );
+      }
+    } on TimeoutException {
+      throw ApiException(
+        'Tiempo de espera agotado al consultar el asistente en $_baseUrl/api/asistente/.',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException(
+        'Error de conexión al comunicarse con $_baseUrl/api/asistente/: $e',
       );
     }
   }

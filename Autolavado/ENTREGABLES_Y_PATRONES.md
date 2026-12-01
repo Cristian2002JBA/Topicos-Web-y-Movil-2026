@@ -1,4 +1,4 @@
-# 🏛️ Documentación de Entregables y Análisis de Patrones de Diseño
+# Documentación de Entregables y Análisis de Patrones de Diseño
 > **Proyecto 1 (Individual) — Dominio: Autolavado**  
 > *Arquitectura Monolítica Modular en Django + SQLite + Machine Learning (`scikit-learn`/`joblib`) + Reglas de Negocio (`Strategy`) + Cliente Móvil Multiplataforma en Flutter (`MVC`).*
 
@@ -139,3 +139,37 @@ El proyecto `autolavado_app/` aplica una separación modular estricta:
    - `formulario_recomendacion_view.dart`: Gestiona el estado efímero de los controles del formulario (selector segmentado de tamaño `1–4`, `Slider` de suciedad `1–5`, campos numéricos y `SwitchListTile` de pelo de mascota) y navega hacia `ResultadoConfirmacionView` tras recibir el código HTTP 201.
    - `resultado_confirmacion_view.dart` y `consulta_folio_view.dart`: Reutilizan el componente visual `TarjetaDetalleOrdenWidget` para presentar el folio `LAV-XXXXXX`, el porcentaje de confianza (`confianza * 100`), el banner comparativo de corrección por reglas (`prediccion_original_modelo` vs. `clase_recomendada` + `explicacion_regla`) y las barras de progreso `LinearProgressIndicator` del `ranking_alternativas`.
 
+
+---
+
+## 4. Proyecto 2: Asistente Inteligente para el Comprador
+
+### 4.1 Enfoque del Asistente y Regla Crítica de Arquitectura
+El Asistente Inteligente integrado en el monolito Django (`autolavado_backend/`) y la app Flutter (`autolavado_app/`) resuelve la orientación conversacional del cliente sin duplicar ni suplantar la lógica de decisión del Proyecto 1. Su funcionamiento se divide en dos capas:
+
+1. **Clasificación de intenciones con NLP ligero (`ml/train_assistant.py`):** Utiliza un `Pipeline` de `scikit-learn` compuesto por `TfidfVectorizer` (unigramas y bigramas con normalización de folios `LAV-XXXXXX` al token `<folio>`) y `LogisticRegression`, entrenado fuera del ciclo HTTP y serializado en `ml/modelo_asistente.joblib`.
+2. **Consulta a datos vivos en SQLite:** Una vez identificada la intención (`saludo_ayuda`, `consulta_folio`, `consulta_catalogo`, `explicar_recomendacion`, `solicitar_recomendacion` o `fuera_de_dominio`), el backend consulta en tiempo real a `CatalogoRepository` y `OrdenLavadoRepository` para responder con precios, duraciones y folios reales.
+
+**Por qué el asistente no inventa la decisión del recomendador:** El recomendador del Proyecto 1 requiere exactamente las 5 variables estructuradas del vehículo (`tamano_vehiculo`, `nivel_suciedad`, `dias_sin_lavar`, `tiene_pelo_mascota`, `tiempo_disponible_min`) para ejecutar `RandomForestClassifier` y las 3 reglas `Strategy`. Si el chatbot intentara adivinar un paquete a partir de texto libre incompleto, podría sugerir un servicio inviable (por ejemplo, un lavado interior cuando el cliente solo tiene 20 minutos) o saltarse el registro de la orden en SQLite. Por ello, ante la intención `solicitar_recomendacion`, el asistente responde devolviendo `accion_sugerida: "recomendar"` y remite al usuario al flujo oficial (`POST /api/recomendar/`).
+
+### 4.2 Análisis de Patrones Actualizado
+
+#### Patrón Adapter (`AsistenteRespuestaAdapter` en `autolavado_backend/lavados/assistant_service.py`)
+El clasificador TF-IDF + LogisticRegression únicamente produce dos salidas crudas: una etiqueta de intención (`str`) y un arreglo de probabilidades (`predict_proba`), mientras que `CatalogoRepository` y `OrdenLavadoRepository` devuelven entidades del ORM (`PaqueteServicio`, `OrdenLavado`). Ninguna de esas interfaces coincide con el contrato uniforme que espera la vista de chat en Flutter. `AsistenteRespuestaAdapter` actúa como adaptador entre ambos mundos: normaliza el umbral de confianza (`< 0.35` pasa a `fuera_de_dominio`), consulta los repositorios cuando corresponde y entrega siempre el mismo esquema JSON (`intencion`, `confianza`, `respuesta`, `folio_consultado`, `accion_sugerida`, `datos_relacionados`).
+
+#### Separación Cliente / Servidor de los Modelos `.joblib`
+Tanto `ml/recomendador_autolavado.joblib` (Proyecto 1) como `ml/modelo_asistente.joblib` (Proyecto 2) residen exclusivamente en `autolavado_backend/ml/` y se cargan una sola vez en memoria mediante caché singleton (`_artefacto_cache`) en el servidor Django. La aplicación Flutter no empaqueta modelos estadísticos, no vectoriza texto ni evalúa reglas localmente; actúa únicamente como cliente JSON.
+
+#### Cambios en Cliente vs. Backend
+- **Backend (`lavados/assistant_service.py`, `lavados/views.py`, `lavados/urls.py`, `config/settings.py`):** Se añadió el entrenamiento offline en `ml/train_assistant.py`, la carga singleton del modelo de intenciones, el adaptador hacia repositorios vivos y el nuevo endpoint `POST /api/asistente/` dentro del mismo Front Controller (`/api/`).
+- **Cliente Flutter (`lib/models/mensaje_asistente.dart`, `lib/services/api_client.dart`, `lib/controllers/autolavado_controller.dart`, `lib/views/chat_asistente_view.dart`, `lib/views/home_view.dart`):** Se añadió el método `enviarMensajeAsistente(String mensaje)` con manejo de timeouts y errores de red, la lista reactiva de burbujas de chat con indicador discreto de intención y confianza, y botones de navegación directa que cambian de pestaña en `HomeView` cuando `accion_sugerida` es `"recomendar"`, `"catalogo"` o `"consulta_folio"`.
+
+#### Diferencia de Responsabilidad entre Servicios
+
+| Aspecto | `RecomendadorAutolavadoService` (`lavados/recommender_service.py`) | `AsistenteAutolavadoService` (`lavados/assistant_service.py`) |
+| :--- | :--- | :--- |
+| **Propósito** | Decidir el paquete óptimo de lavado y respaldar la creación de una `OrdenLavado`. | Orientar al comprador en lenguaje natural, consultar catálogo/folios y explicar resultados. |
+| **Entrada** | 5 variables numéricas/booleanas estructuradas del vehículo. | Texto libre en español (`{"mensaje": "..."}`). |
+| **Modelo `.joblib`** | `ml/recomendador_autolavado.joblib` (`RandomForestClassifier`). | `ml/modelo_asistente.joblib` (`TfidfVectorizer` + `LogisticRegression`). |
+| **Patrón Principal** | **Strategy** (`ReglaLavadoStrategy` con 3 reglas operativas pos-predicción). | **Adapter** (`AsistenteRespuestaAdapter` hacia el contrato JSON del chat). |
+| **Efecto en SQLite** | Genera folio único `LAV-XXXXXX` y persiste una nueva `OrdenLavado`. | Solo lectura sobre `CatalogoRepository` y `OrdenLavadoRepository`; nunca inventa órdenes ni paquetes. |

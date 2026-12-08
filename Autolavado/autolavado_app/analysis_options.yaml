@@ -1,7 +1,11 @@
- include: package:flutter_lints/flutter.yaml
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - web/**
 
 linter:
   rules:
     prefer_const_constructors: false
     use_key_in_widget_constructors: false
-

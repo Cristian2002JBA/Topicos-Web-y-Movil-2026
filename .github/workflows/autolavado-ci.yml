@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: Autolavado/autolavado_backend
+        working-directory: proyectos/Autolavado/autolavado_backend
 
     steps:
       - name: Checkout repositorio
@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: Autolavado/autolavado_backend/requirements.txt
+          cache-dependency-path: proyectos/Autolavado/autolavado_backend/requirements.txt
 
       - name: Instalar dependencias de Python
         run: |
@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ml-models
-          path: Autolavado/autolavado_backend/ml/*.joblib
+          path: proyectos/Autolavado/autolavado_backend/ml/*.joblib
           retention-days: 14
 
   flutter-ci:
@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: Autolavado/autolavado_app
+        working-directory: proyectos/Autolavado/autolavado_app
 
     steps:
       - name: Checkout repositorio
@@ -102,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flutter-web-build
-          path: Autolavado/autolavado_app/build/web
+          path: proyectos/Autolavado/autolavado_app/build/web
           retention-days: 14
 
   e2e-playwright:
@@ -120,20 +120,20 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: Autolavado/autolavado_backend/requirements.txt
+          cache-dependency-path: proyectos/Autolavado/autolavado_backend/requirements.txt
 
       - name: Configurar Node.js LTS
         uses: actions/setup-node@v4
         with:
           node-version: 'lts/*'
           cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: proyectos/Autolavado/package-lock.json
 
       - name: Descargar modelos ML (.joblib)
         uses: actions/download-artifact@v4
         with:
           name: ml-models
-          path: Autolavado/autolavado_backend/ml
+          path: proyectos/Autolavado/autolavado_backend/ml
 
       - name: Descargar build de Flutter Web
         uses: actions/download-artifact@v4
@@ -142,13 +142,14 @@ jobs:
           path: web-dist
 
       - name: Instalar dependencias Python y preparar SQLite
-        working-directory: Autolavado/autolavado_backend
+        working-directory: proyectos/Autolavado/autolavado_backend
         run: |
           pip install -r requirements.txt
           python manage.py migrate --noinput
           python manage.py seed_catalogo
 
       - name: Instalar dependencias Node y navegador Chromium de Playwright
+        working-directory: proyectos/Autolavado
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -158,7 +159,7 @@ jobs:
           API_URL: http://127.0.0.1:8000
           APP_URL: http://localhost:8080
         run: |
-          python Autolavado/autolavado_backend/manage.py runserver 0.0.0.0:8000 > django.log 2>&1 &
+          python proyectos/Autolavado/autolavado_backend/manage.py runserver 0.0.0.0:8000 > django.log 2>&1 &
           DJANGO_PID=$!
 
           python -m http.server 8080 --directory web-dist > flutter_web.log 2>&1 &
@@ -178,6 +179,7 @@ jobs:
           curl -fsS http://127.0.0.1:8000/api/catalogo/ > /dev/null || (cat django.log && exit 1)
           curl -fsS http://127.0.0.1:8080/ > /dev/null || (cat flutter_web.log && exit 1)
 
+          cd proyectos/Autolavado
           npx playwright test e2e/autolavado.spec.ts --project=chromium
 
       - name: Subir reporte HTML y capturas de evidencia de Playwright
@@ -186,8 +188,8 @@ jobs:
         with:
           name: playwright-report-y-evidencias
           path: |
-            playwright-report/
-            e2e/evidencias/
+            proyectos/Autolavado/playwright-report/
+            proyectos/Autolavado/e2e/evidencias/
           retention-days: 30
 
   release-package:
@@ -205,7 +207,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ml-models
-          path: Autolavado/autolavado_backend/ml
+          path: proyectos/Autolavado/autolavado_backend/ml
 
       - name: Descargar build de Flutter Web
         uses: actions/download-artifact@v4
@@ -216,7 +218,7 @@ jobs:
       - name: Generar paquete de despliegue (autolavado-release.tar.gz)
         run: |
           mkdir -p release_staging/backend
-          cp -r Autolavado/autolavado_backend/* release_staging/backend/
+          cp -r proyectos/Autolavado/autolavado_backend/* release_staging/backend/
           rm -f release_staging/backend/db.sqlite3
           find release_staging/backend -name "__pycache__" -type d -exec rm -rf {} +
           tar -czf autolavado-release.tar.gz -C release_staging .

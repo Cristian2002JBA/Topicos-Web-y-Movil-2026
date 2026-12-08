@@ -9,9 +9,14 @@ Construido bajo una arquitectura monolítica modular en **Django + SQLite (`db.s
 ## Estructura del Repositorio
 
 ```text
-Autolavado/
+proyectos/Autolavado/
 ├── README.md                           # Guía de instalación, ejecución y pruebas con curl
 ├── ENTREGABLES_Y_PATRONES.md           # Entregables Proyecto 1 y Proyecto 2 (Patrones GoF/PoEAA)
+├── package.json                        # Dependencias de Playwright E2E
+├── playwright.config.ts                # Configuración de Playwright (testDir: ./e2e)
+├── e2e/                                # Pruebas End-to-End y capturas de evidencia
+│   ├── autolavado.spec.ts              # Suite API REST + Flutter Web (4 pruebas)
+│   └── evidencias/                     # 8 capturas PNG generadas por Playwright
 ├── autolavado_backend/                 # Monolito Django + SQLite + ML (.joblib)
 │   ├── manage.py
 │   ├── requirements.txt
@@ -238,9 +243,20 @@ curl -X POST "http://127.0.0.1:8000/api/asistente/" \
 
 ## 4. Pipeline CI/CD con GitHub Actions
 
-El repositorio incluye el flujo automatizado `.github/workflows/autolavado-ci.yml`, el cual se ejecuta en cada `push` o `pull_request` sobre `main`, `proyecto-1-autolavado` y `proyecto-2-autolavado` (y también de forma manual mediante `workflow_dispatch`):
+El repositorio incluye el flujo automatizado `.github/workflows/autolavado-ci.yml` en la raíz del repositorio, el cual se ejecuta en cada `push` o `pull_request` sobre `main`, `proyecto-1-autolavado` y `proyecto-2-autolavado` (y también de forma manual mediante `workflow_dispatch`):
 
-1. **`backend-ml-tests` (CI Backend):** Instala dependencias de Python, entrena ambos modelos (`ml/train_model.py` y `ml/train_assistant.py`), aplica migraciones, ejecuta `seed_catalogo`, valida con `manage.py check` y corre las pruebas unitarias/API (`manage.py test lavados -v 2`).
-2. **`flutter-ci` (CI Frontend):** Prepara la plataforma Web, ejecuta `flutter pub get`, `flutter analyze`, `flutter test` y compila `flutter build web --release`.
-3. **`e2e-playwright` (CI End-to-End):** Descarga los modelos `.joblib` y el build web compilado, levanta Django (`127.0.0.1:8000`) y Flutter Web (`localhost:8080`), corre `npx playwright test e2e/autolavado.spec.ts --project=chromium` y publica como artefactos descargables el reporte HTML junto con las 8 capturas de `e2e/evidencias/`.
+1. **`backend-ml-tests` (CI Backend):** Instala dependencias de Python en `proyectos/Autolavado/autolavado_backend`, entrena ambos modelos (`ml/train_model.py` y `ml/train_assistant.py`), aplica migraciones, ejecuta `seed_catalogo`, valida con `manage.py check` y corre las pruebas unitarias/API (`manage.py test lavados -v 2`).
+2. **`flutter-ci` (CI Frontend):** En `proyectos/Autolavado/autolavado_app`, prepara la plataforma Web, ejecuta `flutter pub get`, `flutter analyze`, `flutter test` y compila `flutter build web --release`.
+3. **`e2e-playwright` (CI End-to-End):** Descarga los modelos `.joblib` y el build web compilado, levanta Django (`127.0.0.1:8000`) y Flutter Web (`localhost:8080`), corre `npx playwright test e2e/autolavado.spec.ts --project=chromium` dentro de `proyectos/Autolavado` y publica como artefactos descargables el reporte HTML junto con las 8 capturas de `proyectos/Autolavado/e2e/evidencias/`.
 4. **`release-package` (CD Empaquetado):** Una vez aprobadas todas las pruebas anteriores, genera y publica el paquete comprimido `autolavado-release.tar.gz` con el backend, los modelos `.joblib` y el build web listo para despliegue.
+
+---
+
+## 5. Pruebas End-to-End Locales con Playwright
+
+Con Django corriendo en `http://127.0.0.1:8000` y Flutter Web en `http://localhost:8080` (`flutter run -d web-server --web-port 8080`), ejecuta desde `proyectos/Autolavado/`:
+
+```powershell
+npx playwright test e2e/autolavado.spec.ts --project=chromium --headed
+npx playwright show-report
+```

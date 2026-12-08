@@ -30,7 +30,8 @@ Autolavado/
 │   └── lavados/                        # Aplicación de dominio de Autolavado
 │       ├── models.py                   # PaqueteServicio y OrdenLavado
 │       ├── repositories.py             # Patrón Repository (CatalogoRepository, OrdenLavadoRepository)
-│       ├── recommender_service.py      # Patrón Strategy (3 reglas operativas) + Caché Singleton .joblib
+│       ├── reglas.py                   # Patrón Strategy (3 reglas operativas pos-predicción)
+│       ├── recommender_service.py      # Orquestador del recomendador + Caché Singleton .joblib
 │       ├── assistant_service.py        # Patrón Adapter (AsistenteRespuestaAdapter) + AsistenteAutolavadoService
 │       ├── views.py                    # Vistas REST JSON (/api/catalogo/, /api/recomendar/, /api/ordenes/, /api/asistente/)
 │       ├── urls.py                     # Despacho de rutas de la API

@@ -64,13 +64,13 @@ La arquitectura del **Proyecto 1** fue diseñada evitando el antipatrón de *"es
 
 ---
 
-### 3.1 Patrón Strategy (GoF) en `autolavado_backend/lavados/recommender_service.py`
+### 3.1 Patrón Strategy (GoF) en `autolavado_backend/lavados/reglas.py` y `recommender_service.py`
 
 #### Problema que resuelve frente a múltiples `if/elif` rígidos
 En una implementación ingenua, después de invocar `modelo.predict_proba()`, el desarrollador suele escribir dentro de la vista o del servicio una cascada monolítica de condicionales (`if tiempo < 30 and clase != 'express': ... elif pelo_mascota and tiempo >= 60: ... elif tamano >= 3 and suciedad == 5: ...`). Ese enfoque viola frontalmente el **Principio de Responsabilidad Única (SRP)** y el **Principio Abierto/Cerrado (OCP)**: cada vez que el negocio del autolavado agrega una promoción de temporada, una restricción por lluvia o un quinto paquete de servicio (por ejemplo, *Pulido Cerámico*), hay que abrir y modificar el método central de predicción, arriesgando romper las reglas existentes y dificultando las pruebas unitarias aisladas.
 
 #### Cómo está implementado en nuestro código real
-En `autolavado_backend/lavados/recommender_service.py` se definió la interfaz abstracta `ReglaLavadoStrategy(ABC)` con el contrato uniforme:
+En `autolavado_backend/lavados/reglas.py` se definió la interfaz abstracta `ReglaLavadoStrategy(ABC)` con el contrato uniforme:
 ```python
 def evaluar(self, entrada: dict, clase_actual: str) -> tuple[str, bool, str]:
 ```

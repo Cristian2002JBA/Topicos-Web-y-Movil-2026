@@ -17,7 +17,7 @@ class AutolavadoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Autolavado Inteligente — Proyecto 1',
+      title: 'Autolavado Inteligente',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

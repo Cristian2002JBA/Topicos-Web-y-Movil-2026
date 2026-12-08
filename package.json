@@ -1,0 +1,22 @@
+{
+  "name": "topicos-web-y-movil-2026",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cristian2002JBA/Topicos-Web-y-Movil-2026.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Cristian2002JBA/Topicos-Web-y-Movil-2026/issues"
+  },
+  "homepage": "https://github.com/Cristian2002JBA/Topicos-Web-y-Movil-2026#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11"
+  }
+}

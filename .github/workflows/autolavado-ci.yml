@@ -1,0 +1,230 @@
+name: Autolavado CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - proyecto-1-autolavado
+      - proyecto-2-autolavado
+  pull_request:
+    branches:
+      - main
+      - proyecto-2-autolavado
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ml-tests:
+    name: CI Backend (Django + ML + Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Autolavado/autolavado_backend
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: Autolavado/autolavado_backend/requirements.txt
+
+      - name: Instalar dependencias de Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Entrenar modelos ML (.joblib)
+        run: |
+          python ml/train_model.py
+          if [ -f ml/train_assistant.py ]; then
+            python ml/train_assistant.py
+          fi
+
+      - name: Migrar SQLite y poblar datos iniciales (seed)
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_catalogo
+
+      - name: Verificar proyecto Django y ejecutar pruebas unitarias/API
+        run: |
+          python manage.py check
+          python manage.py test lavados -v 2
+
+      - name: Subir artefactos ML (.joblib)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-models
+          path: Autolavado/autolavado_backend/ml/*.joblib
+          retention-days: 14
+
+  flutter-ci:
+    name: CI Frontend (Flutter Analyze + Test + Web Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Autolavado/autolavado_app
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Flutter SDK (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Preparar plataforma Web y dependencias
+        run: |
+          if [ ! -d web ]; then
+            flutter create --platforms=web .
+          fi
+          flutter pub get
+
+      - name: Analizar código Dart/Flutter
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Ejecutar pruebas de widgets
+        run: flutter test
+
+      - name: Compilar aplicación Flutter Web (Release)
+        run: flutter build web --release
+
+      - name: Subir compilado Flutter Web
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-web-build
+          path: Autolavado/autolavado_app/build/web
+          retention-days: 14
+
+  e2e-playwright:
+    name: CI E2E (Django + Flutter Web + Playwright)
+    runs-on: ubuntu-latest
+    needs: [backend-ml-tests, flutter-ci]
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: Autolavado/autolavado_backend/requirements.txt
+
+      - name: Configurar Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Descargar modelos ML (.joblib)
+        uses: actions/download-artifact@v4
+        with:
+          name: ml-models
+          path: Autolavado/autolavado_backend/ml
+
+      - name: Descargar build de Flutter Web
+        uses: actions/download-artifact@v4
+        with:
+          name: flutter-web-build
+          path: web-dist
+
+      - name: Instalar dependencias Python y preparar SQLite
+        working-directory: Autolavado/autolavado_backend
+        run: |
+          pip install -r requirements.txt
+          python manage.py migrate --noinput
+          python manage.py seed_catalogo
+
+      - name: Instalar dependencias Node y navegador Chromium de Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Levantar Django + Flutter Web y ejecutar pruebas Playwright
+        env:
+          API_URL: http://127.0.0.1:8000
+          APP_URL: http://localhost:8080
+        run: |
+          python Autolavado/autolavado_backend/manage.py runserver 0.0.0.0:8000 > django.log 2>&1 &
+          DJANGO_PID=$!
+
+          python -m http.server 8080 --directory web-dist > flutter_web.log 2>&1 &
+          WEB_PID=$!
+
+          trap "kill $DJANGO_PID $WEB_PID 2>/dev/null || true" EXIT
+
+          echo "Esperando disponibilidad de Django y Flutter Web..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/catalogo/ > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+              echo "Servicios listos."
+              break
+            fi
+            sleep 2
+          done
+
+          curl -fsS http://127.0.0.1:8000/api/catalogo/ > /dev/null || (cat django.log && exit 1)
+          curl -fsS http://127.0.0.1:8080/ > /dev/null || (cat flutter_web.log && exit 1)
+
+          npx playwright test e2e/autolavado.spec.ts --project=chromium
+
+      - name: Subir reporte HTML y capturas de evidencia de Playwright
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-y-evidencias
+          path: |
+            playwright-report/
+            e2e/evidencias/
+          retention-days: 30
+
+  release-package:
+    name: CD Empaquetado de Release Desplegable
+    runs-on: ubuntu-latest
+    needs: [e2e-playwright]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar modelos ML (.joblib)
+        uses: actions/download-artifact@v4
+        with:
+          name: ml-models
+          path: Autolavado/autolavado_backend/ml
+
+      - name: Descargar build de Flutter Web
+        uses: actions/download-artifact@v4
+        with:
+          name: flutter-web-build
+          path: release_staging/frontend_web
+
+      - name: Generar paquete de despliegue (autolavado-release.tar.gz)
+        run: |
+          mkdir -p release_staging/backend
+          cp -r Autolavado/autolavado_backend/* release_staging/backend/
+          rm -f release_staging/backend/db.sqlite3
+          find release_staging/backend -name "__pycache__" -type d -exec rm -rf {} +
+          tar -czf autolavado-release.tar.gz -C release_staging .
+          ls -lh autolavado-release.tar.gz
+
+      - name: Subir artefacto de Release (CD)
+        uses: actions/upload-artifact@v4
+        with:
+          name: autolavado-release-bundle
+          path: autolavado-release.tar.gz
+          retention-days: 30

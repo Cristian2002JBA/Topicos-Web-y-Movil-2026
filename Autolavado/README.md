@@ -232,3 +232,14 @@ curl -X POST "http://127.0.0.1:8000/api/asistente/" \
   -H "Content-Type: application/json" \
   -d '{"mensaje": "Como va a estar el clima hoy y va a llover?"}'
 ```
+
+---
+
+## 4. Pipeline CI/CD con GitHub Actions
+
+El repositorio incluye el flujo automatizado `.github/workflows/autolavado-ci.yml`, el cual se ejecuta en cada `push` o `pull_request` sobre `main`, `proyecto-1-autolavado` y `proyecto-2-autolavado` (y también de forma manual mediante `workflow_dispatch`):
+
+1. **`backend-ml-tests` (CI Backend):** Instala dependencias de Python, entrena ambos modelos (`ml/train_model.py` y `ml/train_assistant.py`), aplica migraciones, ejecuta `seed_catalogo`, valida con `manage.py check` y corre las pruebas unitarias/API (`manage.py test lavados -v 2`).
+2. **`flutter-ci` (CI Frontend):** Prepara la plataforma Web, ejecuta `flutter pub get`, `flutter analyze`, `flutter test` y compila `flutter build web --release`.
+3. **`e2e-playwright` (CI End-to-End):** Descarga los modelos `.joblib` y el build web compilado, levanta Django (`127.0.0.1:8000`) y Flutter Web (`localhost:8080`), corre `npx playwright test e2e/autolavado.spec.ts --project=chromium` y publica como artefactos descargables el reporte HTML junto con las 8 capturas de `e2e/evidencias/`.
+4. **`release-package` (CD Empaquetado):** Una vez aprobadas todas las pruebas anteriores, genera y publica el paquete comprimido `autolavado-release.tar.gz` con el backend, los modelos `.joblib` y el build web listo para despliegue.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'controllers/autolavado_controller.dart';
 import 'services/api_client.dart';
+import 'theme/autolavado_theme.dart';
 import 'views/home_view.dart';
 
 void main() {
@@ -19,11 +20,7 @@ class AutolavadoApp extends StatelessWidget {
     return MaterialApp(
       title: 'Autolavado Inteligente',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF006978),
-        brightness: Brightness.light,
-      ),
+      theme: AutolavadoTheme.lightTheme(),
       home: HomeView(controller: controller),
     );
   }

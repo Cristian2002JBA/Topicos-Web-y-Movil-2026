@@ -1,16 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/orden_lavado.dart';
+import '../theme/autolavado_theme.dart';
 
 /// Pantalla / Widget de Resultado y Confirmación de Orden.
-/// Muestra claramente:
-/// 1. El Folio generado (ej. LAV-8F3A12).
-/// 2. El paquete final recomendado y su precio/duración.
-/// 3. El porcentaje de confianza del modelo (confianza * 100).
-/// 4. Un badge/alerta visual que indica si las reglas Strategy corrigieron al modelo
-///    (corregido_por_reglas), mostrando prediccion_original_modelo vs clase_recomendada
-///    y la explicacion_regla.
-/// 5. El ranking de alternativas con barras de progreso y porcentajes de cada clase.
 class ResultadoConfirmacionView extends StatelessWidget {
   final OrdenLavado orden;
   final bool esPantallaCompleta;
@@ -25,7 +18,12 @@ class ResultadoConfirmacionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final contenido = SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
-      child: TarjetaDetalleOrdenWidget(orden: orden),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 880),
+          child: TarjetaDetalleOrdenWidget(orden: orden),
+        ),
+      ),
     );
 
     if (!esPantallaCompleta) {
@@ -34,7 +32,17 @@ class ResultadoConfirmacionView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Orden Confirmada • ${orden.folio}'),
+        title: Text(
+          'Orden Confirmada • ${orden.folio}',
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: AutolavadoColors.brandIndigo,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AutolavadoColors.brandBorder),
+        ),
       ),
       body: contenido,
     );
@@ -58,115 +66,149 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Encabezado con Folio único y datos del cliente
-        Card(
-          elevation: 3,
-          color: Theme.of(context).colorScheme.primaryContainer,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-            padding: const EdgeInsets.all(18.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.receipt_long_rounded, size: 28),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'FOLIO DE ORDEN REGISTRADA',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          SelectableText(
-                            orden.folio,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'Copiar folio',
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: orden.folio));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Folio ${orden.folio} copiado al portapapeles')),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded),
-                    ),
-                  ],
-                ),
-                const Divider(height: 20),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
-                  children: [
-                    _InfoChip(icon: Icons.person, label: 'Cliente', value: orden.nombreCliente),
-                    _InfoChip(icon: Icons.pin_outlined, label: 'Placas', value: orden.placas),
-                    if (orden.creadoEn.isNotEmpty)
-                      _InfoChip(
-                        icon: Icons.calendar_today,
-                        label: 'Registrado',
-                        value: orden.creadoEn,
-                      ),
-                  ],
-                ),
+        // Encabezado estilo Car Wash con degradado índigo-púrpura y Folio único
+        Container(
+          padding: const EdgeInsets.all(20.0),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                AutolavadoColors.brandIndigo,
+                AutolavadoColors.foamDeepPurple,
               ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: AutolavadoColors.brandIndigo.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.receipt_long_rounded,
+                      size: 26,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'FOLIO DE ORDEN REGISTRADA',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        SelectableText(
+                          orden.folio,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Copiar folio',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.18),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: orden.folio));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Folio ${orden.folio} copiado al portapapeles')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded),
+                  ),
+                ],
+              ),
+              Divider(
+                height: 24,
+                color: Colors.white.withValues(alpha: 0.25),
+              ),
+              Wrap(
+                spacing: 18,
+                runSpacing: 8,
+                children: [
+                  _InfoChip(icon: Icons.person, label: 'Cliente', value: orden.nombreCliente),
+                  _InfoChip(icon: Icons.pin_outlined, label: 'Placas', value: orden.placas),
+                  if (orden.creadoEn.isNotEmpty)
+                    _InfoChip(
+                      icon: Icons.calendar_today,
+                      label: 'Registrado',
+                      value: orden.creadoEn,
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
 
         // Paquete Final Recomendado + Confianza del Modelo
         Card(
-          elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.all(18.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.green.shade100,
+                        color: AutolavadoColors.brandLavenderSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
+                      child: const Text(
                         'PAQUETE FINAL RECOMENDADO',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green.shade900,
+                          fontWeight: FontWeight.w800,
+                          color: AutolavadoColors.brandIndigo,
                         ),
                       ),
                     ),
-                    const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.indigo.shade50,
+                        color: AutolavadoColors.canvasBg,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.indigo.shade200),
+                        border: Border.all(color: AutolavadoColors.brandLavender),
                       ),
                       child: Text(
                         'Confianza ML: ${rec.confianzaPorcentaje.toStringAsFixed(1)}%',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Colors.indigo.shade900,
+                          color: AutolavadoColors.brandIndigoDark,
                         ),
                       ),
                     ),
@@ -175,35 +217,51 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   paq.nombre.isNotEmpty ? paq.nombre : rec.claseRecomendada,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: AutolavadoColors.inkDark,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Código de catálogo: ${rec.claseRecomendada}',
-                  style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: AutolavadoColors.inkMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Text(paq.descripcion),
+                Text(
+                  paq.descripcion,
+                  style: const TextStyle(color: AutolavadoColors.inkDark, height: 1.4),
+                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AutolavadoColors.successGreen.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AutolavadoColors.successGreen.withValues(alpha: 0.25),
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Precio Total', style: TextStyle(fontSize: 12)),
+                            const Text(
+                              'Precio Total',
+                              style: TextStyle(fontSize: 12, color: AutolavadoColors.inkMuted),
+                            ),
                             Text(
                               '\$${paq.precio.toStringAsFixed(2)} MXN',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.green.shade800,
+                                color: AutolavadoColors.successGreen,
                               ),
                             ),
                           ],
@@ -213,21 +271,25 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AutolavadoColors.brandLavenderSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AutolavadoColors.brandBorder),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Duración del Paquete', style: TextStyle(fontSize: 12)),
+                            const Text(
+                              'Duración del Paquete',
+                              style: TextStyle(fontSize: 12, color: AutolavadoColors.inkMuted),
+                            ),
                             Text(
                               '${paq.duracionMinutos} minutos',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.blue.shade900,
+                                color: AutolavadoColors.brandIndigo,
                               ),
                             ),
                           ],
@@ -246,11 +308,11 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: corregido ? Colors.amber.shade50 : Colors.teal.shade50,
-            borderRadius: BorderRadius.circular(16),
+            color: corregido ? const Color(0xFFFFF8E6) : const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: corregido ? Colors.amber.shade600 : Colors.teal.shade400,
-              width: 1.5,
+              color: corregido ? const Color(0xFFF59E0B) : AutolavadoColors.successGreen,
+              width: 1.4,
             ),
           ),
           child: Column(
@@ -260,7 +322,7 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                 children: [
                   Icon(
                     corregido ? Icons.rule_rounded : Icons.verified_rounded,
-                    color: corregido ? Colors.amber.shade900 : Colors.teal.shade800,
+                    color: corregido ? Colors.amber.shade900 : AutolavadoColors.successGreen,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -271,7 +333,9 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: corregido ? Colors.amber.shade900 : Colors.teal.shade900,
+                        color: corregido
+                            ? Colors.amber.shade900
+                            : AutolavadoColors.successGreen,
                       ),
                     ),
                   ),
@@ -285,7 +349,7 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Chip(
-                      backgroundColor: Colors.grey.shade200,
+                      backgroundColor: Colors.white,
                       label: Text(
                         'Predicción ML: ${rec.prediccionOriginalModelo}',
                         style: const TextStyle(decoration: TextDecoration.lineThrough),
@@ -305,7 +369,11 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
               ],
               Text(
                 rec.explicacionRegla,
-                style: const TextStyle(fontSize: 14, height: 1.4),
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.45,
+                  color: AutolavadoColors.inkDark,
+                ),
               ),
             ],
           ),
@@ -314,8 +382,6 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
 
         // Ranking de alternativas (predict_proba)
         Card(
-          elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.all(18.0),
             child: Column(
@@ -323,12 +389,16 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
               children: [
                 const Text(
                   'Ranking de Probabilidades del Modelo (.joblib)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AutolavadoColors.inkDark,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                const Text(
                   'Distribución completa calculada por RandomForestClassifier (predict_proba):',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: AutolavadoColors.inkMuted),
                 ),
                 const SizedBox(height: 14),
                 ...rec.rankingAlternativas.map((alt) {
@@ -345,6 +415,7 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                               child: Text(
                                 alt.paquete,
                                 style: TextStyle(
+                                  color: AutolavadoColors.inkDark,
                                   fontWeight: (esElegidaFinal || esPredichaML)
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -354,34 +425,34 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                             if (esElegidaFinal)
                               Container(
                                 margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.green.shade100,
+                                  color: AutolavadoColors.successGreen.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: Text(
+                                child: const Text(
                                   'Final',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.green.shade900,
+                                    color: AutolavadoColors.successGreen,
                                   ),
                                 ),
                               ),
                             if (esPredichaML && corregido)
                               Container(
                                 margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.indigo.shade100,
+                                  color: AutolavadoColors.brandLavenderSoft,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: Text(
+                                child: const Text(
                                   'Top ML',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.indigo.shade900,
+                                    color: AutolavadoColors.brandIndigo,
                                   ),
                                 ),
                               ),
@@ -397,7 +468,12 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: alt.probabilidad.clamp(0.0, 1.0),
                             minHeight: 10,
-                            backgroundColor: Colors.grey.shade200,
+                            backgroundColor: AutolavadoColors.brandLavenderSoft,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              esElegidaFinal
+                                  ? AutolavadoColors.brandIndigo
+                                  : AutolavadoColors.brandLavender,
+                            ),
                           ),
                         ),
                       ],
@@ -412,8 +488,6 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
 
         // Resumen de Entradas Evaluadas
         Card(
-          elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -421,11 +495,15 @@ class TarjetaDetalleOrdenWidget extends StatelessWidget {
               children: [
                 const Text(
                   'Parámetros del Vehículo Evaluados',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AutolavadoColors.inkDark,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
-                  spacing: 10,
+                  spacing: 8,
                   runSpacing: 8,
                   children: [
                     Chip(label: Text('Vehículo: ${ent.etiquetaTamano}')),
@@ -464,12 +542,21 @@ class _InfoChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16),
-        const SizedBox(width: 4),
-        Text('$label: ', style: const TextStyle(fontSize: 12)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+        Icon(icon, size: 16, color: Colors.white.withValues(alpha: 0.85)),
+        const SizedBox(width: 5),
+        Text(
+          '$label: ',
+          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.82)),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            color: Colors.white,
+          ),
+        ),
       ],
     );
   }
 }
-

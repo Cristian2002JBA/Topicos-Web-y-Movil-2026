@@ -3,9 +3,12 @@ Suite de pruebas unitarias e integración para el backend del Autolavado.
 Verifica:
 1. Reglas de negocio pos-predicción (Patrón Strategy).
 2. Repositorios de catálogo y órdenes (Patrón Repository).
-3. Endpoints REST (/api/catalogo/, /api/recomendar/, /api/ordenes/<folio>/).
+3. Endpoints REST (/api/catalogo/, /api/recomendar/, /api/ordenes/<folio>/, /api/asistente/).
+4. Contingencia Plan B en modo microservicios cuando ms-recomendador no responde.
 """
 import json
+import os
+from unittest.mock import patch
 from django.test import Client, TestCase
 from lavados.recommender_service import (
     RecomendadorAutolavadoService,
@@ -94,6 +97,43 @@ class ApiEndpointsTestCase(TestCase):
         resp_orden = self.client.get(f'/api/ordenes/{folio}/')
         self.assertEqual(resp_orden.status_code, 200)
         self.assertEqual(resp_orden.json()['folio'], folio)
+
+    def test_post_recomendar_activa_plan_b_si_falla_ms_recomendador(self):
+        payload = {
+            'nombre_cliente': 'Ana López',
+            'placas': 'XYZ-987-C',
+            'tamano_vehiculo': 3,
+            'nivel_suciedad': 5,
+            'dias_sin_lavar': 25,
+            'tiene_pelo_mascota': False,
+            'tiempo_disponible_min': 20,
+        }
+        with patch.dict(
+            os.environ,
+            {
+                'RECOMENDAR_SERVICE_URL': 'http://127.0.0.1:19999',
+                'RECOMENDAR_TIMEOUT': '0.3',
+            },
+        ):
+            resp = self.client.post(
+                '/api/recomendar/',
+                data=json.dumps(payload),
+                content_type='application/json',
+            )
+
+        self.assertEqual(resp.status_code, 201)
+        body = resp.json()
+        self.assertTrue(body['folio'].startswith('LAV-'))
+        self.assertTrue(body['plan_b'])
+        self.assertEqual(body['origen_recomendacion'], 'plan_b_local')
+        self.assertEqual(body['recomendacion']['clase_recomendada'], 'express')
+        self.assertEqual(body['recomendacion']['prediccion_original_modelo'], 'plan_b_sin_ml')
+        self.assertTrue(body['recomendacion']['corregido_por_reglas'])
+        self.assertIn('Plan B activado', body['recomendacion']['explicacion_regla'])
+
+        resp_orden = self.client.get(f"/api/ordenes/{body['folio']}/")
+        self.assertEqual(resp_orden.status_code, 200)
+        self.assertEqual(resp_orden.json()['folio'], body['folio'])
 
 
 class AsistenteEndpointsTestCase(TestCase):

@@ -130,6 +130,19 @@ flutter run
   - **Emulador Android:** `http://10.0.2.2:8000`
   - **Dispositivo físico en red local:** `http://<TU_IP_LOCAL>:8000`
 
+### Preparar y compilar para Móvil (Android APK):
+Si aún no tienes la carpeta `android/` generada en `autolavado_app/`:
+
+```powershell
+cd autolavado_app
+.\preparar_android.ps1
+```
+
+Este script crea el proyecto Android (`flutter create --platforms=android .`), habilita `android.permission.INTERNET` y `android:usesCleartextTraffic="true"` para conectarse por HTTP al Gateway (`:8000`), y te deja listo el proyecto para:
+- Instalar directo por USB/Emulador: `flutter run`
+- Compilar APK local: `flutter build apk --release`
+- Descargar el APK compilado automáticamente desde el artefacto `autolavado-android-apk` en **GitHub Actions** (si no tienes Android SDK instalado en tu PC).
+
 ---
 
 ## 3. Comandos `curl` de Prueba para Todos los Endpoints
@@ -259,4 +272,53 @@ Con Django corriendo en `http://127.0.0.1:8000` y Flutter Web en `http://localho
 ```powershell
 npx playwright test e2e/autolavado.spec.ts --project=chromium --headed
 npx playwright show-report
+```
+
+---
+
+## 6. Arquitectura de Microservicios y Tolerancia a Fallos
+
+Además del modo monolito (`autolavado_backend`), el proyecto puede ejecutarse en arquitectura desacoplada de **API Gateway + 3 microservicios independientes**, manteniendo la app Flutter apuntando al mismo puerto `http://127.0.0.1:8000` sin cambiar su código cliente:
+
+| Servicio | Puerto | Tecnología / Archivo | Responsabilidad |
+| :--- | :---: | :--- | :--- |
+| `api-gateway` | `:8000` | `microservicios/gateway/nginx.conf` (Docker) o `microservicios/gateway/app.py` (Local) | Puerta única CORS/HTTP, `/health/` y fallback de chat |
+| `ms-catalogo-ordenes` | `:8001` | `autolavado_backend` (Django + SQLite) | Catálogo, órdenes, folios `LAV-XXXXXX`, orquestación y Plan B |
+| `ms-recomendador` | `:8002` | `microservicios/ms_recomendador/app.py` | Inferencia `recomendador_autolavado.joblib` + reglas Strategy (`reglas.py`) |
+| `ms-asistente` | `:8003` | `microservicios/ms_asistente/app.py` | Clasificador NLP `modelo_asistente.joblib` + `AsistenteHttpAdapter` |
+
+### Levantar microservicios localmente en Windows PowerShell
+
+```powershell
+cd proyectos\Autolavado\microservicios
+.\iniciar_microservicios.ps1
+```
+
+### Levantar microservicios con Docker Compose
+
+```powershell
+cd proyectos\Autolavado
+docker compose up --build -d
+```
+
+### Cómo matar un microservicio y demostrar que la aplicación sigue funcionando
+
+1. **Matar `ms-recomendador` (puerto `:8002`)**:
+   - Local (PowerShell): `.\detener_microservicios.ps1 -Servicio ms-recomendador`
+   - Docker: `docker compose stop ms-recomendador`
+   - **Comportamiento:** `GET /health/` reporta `ms_recomendador: down`, pero **Catálogo**, **Consultar Folio** y **Asistente** siguen funcionando normal; además, `POST /api/recomendar/` activa **Plan B** (`plan_b: true`) usando las reglas operativas locales en `ms-catalogo-ordenes` y sigue generando folios `LAV-XXXXXX` en SQLite con código HTTP `201`.
+
+2. **Matar `ms-asistente` (puerto `:8003`)**:
+   - Local (PowerShell): `.\detener_microservicios.ps1 -Servicio ms-asistente`
+   - Docker: `docker compose stop ms-asistente`
+   - **Comportamiento:** **Catálogo**, **Recomendador** y **Consultar Folio** siguen funcionando normal (HTTP `200`/`201`), y si el usuario envía un mensaje al chat (`POST /api/asistente/`), el Gateway responde un JSON controlado (`HTTP 200`, `intencion: "servicio_no_disponible"`) para que Flutter muestre el aviso sin caerse.
+
+3. **Ejecutar prueba automatizada completa de resiliencia (Chaos Test)**:
+```powershell
+python microservicios\test_microservicios_resiliencia.py
+```
+
+4. **Detener todos los microservicios locales**:
+```powershell
+.\detener_microservicios.ps1 -Servicio todos
 ```

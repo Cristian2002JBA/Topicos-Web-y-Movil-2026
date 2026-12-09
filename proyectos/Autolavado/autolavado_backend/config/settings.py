@@ -3,6 +3,7 @@ Configuración de Django para el Proyecto 1 (Individual) — Dominio: Autolavado
 Arquitectura: Monolito con SQLite (db.sqlite3), modelo ML (.joblib) y reglas Strategy.
 """
 from pathlib import Path
+import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -56,7 +57,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': Path(os.getenv('SQLITE_DB_PATH', str(BASE_DIR / 'db.sqlite3'))),
     }
 }
 

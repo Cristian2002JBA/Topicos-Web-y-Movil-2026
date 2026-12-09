@@ -1,0 +1,48 @@
+services:
+  ms-recomendador:
+    build:
+      context: .
+      dockerfile: microservicios/ms_recomendador/Dockerfile
+    container_name: autolavado-ms-recomendador
+    expose:
+      - "8002"
+
+  ms-catalogo-ordenes:
+    build:
+      context: .
+      dockerfile: microservicios/ms_catalogo_ordenes/Dockerfile
+    container_name: autolavado-ms-catalogo-ordenes
+    environment:
+      SQLITE_DB_PATH: /app/data/db.sqlite3
+      RECOMENDAR_SERVICE_URL: http://ms-recomendador:8002
+      RECOMENDAR_TIMEOUT: "3.0"
+    volumes:
+      - autolavado_sqlite:/app/data
+    expose:
+      - "8001"
+
+  ms-asistente:
+    build:
+      context: .
+      dockerfile: microservicios/ms_asistente/Dockerfile
+    container_name: autolavado-ms-asistente
+    environment:
+      CATALOGO_SERVICE_URL: http://ms-catalogo-ordenes:8001
+      CATALOGO_TIMEOUT: "3.0"
+    expose:
+      - "8003"
+
+  api-gateway:
+    image: nginx:1.27-alpine
+    container_name: autolavado-api-gateway
+    ports:
+      - "8000:80"
+    volumes:
+      - ./microservicios/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ms-catalogo-ordenes
+      - ms-recomendador
+      - ms-asistente
+
+volumes:
+  autolavado_sqlite:

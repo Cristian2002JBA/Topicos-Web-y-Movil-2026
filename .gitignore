@@ -5,3 +5,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 playwright/.auth/
+
+# Microservicios runtime
+.pids.json
+proyectos/Autolavado/microservicios/logs/

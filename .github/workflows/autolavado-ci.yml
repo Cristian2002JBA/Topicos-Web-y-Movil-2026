@@ -57,6 +57,10 @@ jobs:
           python manage.py check
           python manage.py test lavados -v 2
 
+      - name: Ejecutar pruebas de microservicios y tolerancia a fallos
+        run: |
+          python ../microservicios/test_microservicios_resiliencia.py
+
       - name: Subir artefactos ML (.joblib)
         uses: actions/upload-artifact@v4
         with:
@@ -104,6 +108,61 @@ jobs:
           name: flutter-web-build
           path: proyectos/Autolavado/autolavado_app/build/web
           retention-days: 14
+
+  flutter-android-apk:
+    name: CI Android (Flutter APK Release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: proyectos/Autolavado/autolavado_app
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17 para Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Flutter SDK (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Preparar plataforma Android y permisos HTTP
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android .
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text(encoding='utf-8')
+          if 'android.permission.INTERNET' not in xml:
+              xml = xml.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+          if 'android:usesCleartextTraffic' not in xml:
+              xml = xml.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          xml = re.sub(r'android:label="[^"]*"', 'android:label="Autolavado"', xml, count=1)
+          manifest.write_text(xml, encoding='utf-8')
+          PY
+
+      - name: Instalar dependencias Flutter
+        run: flutter pub get
+
+      - name: Compilar APK Release (Android)
+        run: flutter build apk --release
+
+      - name: Subir APK instalable (autolavado-android-apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: autolavado-android-apk
+          path: proyectos/Autolavado/autolavado_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
 
   e2e-playwright:
     name: CI E2E (Django + Flutter Web + Playwright)

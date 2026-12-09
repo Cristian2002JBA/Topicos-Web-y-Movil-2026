@@ -21,8 +21,20 @@ async function guardarCaptura(page: Page, testInfo: TestInfo, nombre: string) {
  * de accesibilidad (<flt-semantics>). Esperar visibilidad primero y usar `force: true`
  * evita que `locator.click()` agote el timeout esperando estabilidad de puntero.
  */
-async function clickFlutter(locator: Locator) {
+async function clickFlutter(page: Page, locator: Locator) {
   await locator.waitFor({ state: 'visible', timeout: 15000 });
+  const viewport = page.viewportSize() || { width: 1280, height: 720 };
+  for (let i = 0; i < 5; i++) {
+    const box = await locator.boundingBox();
+    if (!box) break;
+    if (box.y >= 0 && box.y + box.height <= viewport.height) {
+      break;
+    }
+    const deltaY = box.y < 0 ? box.y - 120 : box.y + box.height - viewport.height + 120;
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, deltaY);
+    await page.waitForTimeout(150);
+  }
   await locator.scrollIntoViewIfNeeded();
   await locator.click({ force: true });
 }
@@ -154,14 +166,14 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
 
     // 2. Filtrar por "encerado" usando el input y el botón Buscar (esperando respuesta HTTP)
     const searchBox = page.getByRole('textbox', { name: /Buscar paquete/i });
-    await clickFlutter(searchBox);
+    await clickFlutter(page, searchBox);
     await searchBox.fill('encerado');
 
     await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/catalogo/?q=encerado') && resp.status() === 200
       ),
-      clickFlutter(page.getByRole('button', { name: 'Buscar' })),
+      clickFlutter(page, page.getByRole('button', { name: 'Buscar' })),
     ]);
 
     await expect(btnPremium).toBeVisible();
@@ -169,15 +181,15 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
     await guardarCaptura(page, testInfo, '02_catalogo_busqueda_encerado');
 
     // 3. Ir a Recomendar, autollenar Regla 1 y registrar orden
-    await clickFlutter(page.getByRole('tab', { name: 'Recomendar' }));
-    await clickFlutter(page.getByRole('checkbox', { name: 'Regla 1: SUV Lodo Extremo + 20 min' }));
+    await clickFlutter(page, page.getByRole('tab', { name: 'Recomendar' }));
+    await clickFlutter(page, page.getByRole('checkbox', { name: 'Regla 1: SUV Lodo Extremo + 20 min' }));
     await guardarCaptura(page, testInfo, '03_formulario_regla1');
 
     await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/recomendar/') && resp.status() === 201
       ),
-      clickFlutter(page.getByRole('button', { name: 'Obtener Recomendación y Registrar Orden' })),
+      clickFlutter(page, page.getByRole('button', { name: 'Obtener Recomendación y Registrar Orden' })),
     ]);
 
     // 4. Verificar pantalla de confirmación
@@ -193,19 +205,19 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
     await guardarCaptura(page, testInfo, '04_confirmacion_regla_strategy');
 
     // 5. Regresar a la pantalla principal
-    await clickFlutter(page.getByRole('button', { name: /Back|Atrás/i }));
+    await clickFlutter(page, page.getByRole('button', { name: /Back|Atrás/i }));
     await expect(flutterLabel(page, '1. Datos del Cliente y Vehículo')).toBeVisible();
   });
 
   test('Proyecto 1 y 2: Consultar Folio y Chat del Asistente con navegación sugerida', async ({ page }, testInfo) => {
     // 1. Consultar Folio existente (LAV-8F3A12) y folio inexistente (LAV-000000)
-    await clickFlutter(page.getByRole('tab', { name: 'Consultar Folio' }));
+    await clickFlutter(page, page.getByRole('tab', { name: 'Consultar Folio' }));
 
     await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/ordenes/LAV-8F3A12/') && resp.status() === 200
       ),
-      clickFlutter(page.getByRole('checkbox', { name: 'LAV-8F3A12' }).first()),
+      clickFlutter(page, page.getByRole('checkbox', { name: 'LAV-8F3A12' }).first()),
     ]);
 
     await expect(flutterLabel(page, 'Juan Pérez')).toBeVisible({ timeout: 10000 });
@@ -213,14 +225,14 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
     await guardarCaptura(page, testInfo, '05_consulta_folio_valido');
 
     const folioInput = page.getByRole('textbox', { name: /Folio de Orden/i });
-    await clickFlutter(folioInput);
+    await clickFlutter(page, folioInput);
     await folioInput.fill('LAV-000000');
 
     await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/ordenes/LAV-000000/') && resp.status() === 404
       ),
-      clickFlutter(page.getByRole('button', { name: 'Consultar' })),
+      clickFlutter(page, page.getByRole('button', { name: 'Consultar' })),
     ]);
 
     await expect(
@@ -229,19 +241,19 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
     await guardarCaptura(page, testInfo, '06_consulta_folio_inexistente');
 
     // 2. Ir al Asistente, probar recomendación y navegar desde el botón sugerido
-    await clickFlutter(page.getByRole('tab', { name: 'Asistente' }));
+    await clickFlutter(page, page.getByRole('tab', { name: 'Asistente' }));
 
     await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/asistente/') && resp.status() === 200
       ),
-      clickFlutter(page.getByRole('checkbox', { name: 'Pedir recomendación' })),
+      clickFlutter(page, page.getByRole('checkbox', { name: 'Pedir recomendación' })),
     ]);
 
     await expect(flutterLabel(page, 'solicitar_recomendacion')).toBeVisible({ timeout: 10000 });
     await guardarCaptura(page, testInfo, '07_asistente_chat_recomendacion');
 
-    await clickFlutter(page.getByRole('button', { name: 'Ir al Recomendador' }));
+    await clickFlutter(page, page.getByRole('button', { name: 'Ir al Recomendador' }));
     await expect(flutterLabel(page, '1. Datos del Cliente y Vehículo')).toBeVisible();
     await guardarCaptura(page, testInfo, '08_asistente_navegacion_recomendador');
   });

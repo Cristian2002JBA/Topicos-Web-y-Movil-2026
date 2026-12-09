@@ -122,13 +122,17 @@ class _FormularioRecomendacionViewState
         return LayoutBuilder(
           builder: (context, constraints) {
             final esMovilEstrecho = constraints.maxWidth < 560;
-            final padH = constraints.maxWidth >= 760 ? 24.0 : 16.0;
+            final esEscritorio = constraints.maxWidth >= 760;
+            final padH = esEscritorio ? 24.0 : 16.0;
+            final padVTop = esEscritorio ? 10.0 : 16.0;
+            final cardPad = esEscritorio ? 12.0 : 18.0;
+            final gapSection = esEscritorio ? 10.0 : 14.0;
 
             return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(padH, 16, padH, 28),
+              padding: EdgeInsets.fromLTRB(padH, padVTop, padH, 20),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 880),
+                  constraints: const BoxConstraints(maxWidth: 920),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -136,7 +140,7 @@ class _FormularioRecomendacionViewState
                       children: [
                         // Botones de Casos de Prueba Rápidos para Demostración de Reglas Strategy
                         Container(
-                          padding: const EdgeInsets.all(14.0),
+                          padding: EdgeInsets.all(esEscritorio ? 10.0 : 14.0),
                           decoration: BoxDecoration(
                             color: AutolavadoColors.brandLavenderSoft,
                             borderRadius: BorderRadius.circular(18),
@@ -167,12 +171,13 @@ class _FormularioRecomendacionViewState
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 10),
+                              SizedBox(height: esEscritorio ? 6 : 10),
                               Wrap(
                                 spacing: 8,
-                                runSpacing: 8,
+                                runSpacing: 6,
                                 children: [
                                   ActionChip(
+                                    visualDensity: esEscritorio ? VisualDensity.compact : VisualDensity.standard,
                                     avatar: const Icon(
                                       Icons.timer_off_outlined,
                                       size: 16,
@@ -190,6 +195,7 @@ class _FormularioRecomendacionViewState
                                     ),
                                   ),
                                   ActionChip(
+                                    visualDensity: esEscritorio ? VisualDensity.compact : VisualDensity.standard,
                                     avatar: const Icon(
                                       Icons.pets_outlined,
                                       size: 16,
@@ -207,6 +213,7 @@ class _FormularioRecomendacionViewState
                                     ),
                                   ),
                                   ActionChip(
+                                    visualDensity: esEscritorio ? VisualDensity.compact : VisualDensity.standard,
                                     avatar: const Icon(
                                       Icons.terrain_outlined,
                                       size: 16,
@@ -228,24 +235,24 @@ class _FormularioRecomendacionViewState
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: gapSection),
 
                         // Tarjeta 1: Datos del cliente
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(18.0),
+                            padding: EdgeInsets.all(cardPad),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 const Text(
                                   '1. Datos del Cliente y Vehículo',
                                   style: TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15.5,
                                     fontWeight: FontWeight.w800,
                                     color: AutolavadoColors.inkDark,
                                   ),
                                 ),
-                                const SizedBox(height: 14),
+                                SizedBox(height: esEscritorio ? 8 : 14),
                                 if (esMovilEstrecho) ...[
                                   TextFormField(
                                     controller: _nombreController,
@@ -306,24 +313,24 @@ class _FormularioRecomendacionViewState
                             ),
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        SizedBox(height: gapSection),
 
                         // Tarjeta 2: Variables de evaluación ML + Strategy
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(18.0),
+                            padding: EdgeInsets.all(cardPad),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 const Text(
                                   '2. Tamaño del Vehículo (tamano_vehiculo: 1 a 4)',
                                   style: TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15.5,
                                     fontWeight: FontWeight.w800,
                                     color: AutolavadoColors.inkDark,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                SizedBox(height: esEscritorio ? 6 : 10),
                                 SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: SegmentedButton<int>(
@@ -358,7 +365,7 @@ class _FormularioRecomendacionViewState
                                     },
                                   ),
                                 ),
-                                const SizedBox(height: 20),
+                                SizedBox(height: esEscritorio ? 10 : 18),
 
                                 // Nivel de suciedad (1 a 5)
                                 Wrap(
@@ -370,12 +377,13 @@ class _FormularioRecomendacionViewState
                                     const Text(
                                       '3. Nivel de Suciedad (1 a 5)',
                                       style: TextStyle(
-                                        fontSize: 16,
+                                        fontSize: 15.5,
                                         fontWeight: FontWeight.w800,
                                         color: AutolavadoColors.inkDark,
                                       ),
                                     ),
                                     Chip(
+                                      visualDensity: esEscritorio ? VisualDensity.compact : VisualDensity.standard,
                                       backgroundColor: AutolavadoColors.brandLavenderSoft,
                                       label: Text(
                                         _etiquetaSuciedad(_nivelSuciedad),
@@ -399,7 +407,7 @@ class _FormularioRecomendacionViewState
                                     });
                                   },
                                 ),
-                                const SizedBox(height: 12),
+                                SizedBox(height: esEscritorio ? 6 : 12),
 
                                 // Días sin lavar y Tiempo disponible
                                 Row(
@@ -443,7 +451,7 @@ class _FormularioRecomendacionViewState
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 16),
+                                SizedBox(height: esEscritorio ? 10 : 16),
 
                                 // Switch de presencia de pelo de mascota
                                 Material(
@@ -454,13 +462,14 @@ class _FormularioRecomendacionViewState
                                     side: const BorderSide(color: AutolavadoColors.brandBorder),
                                   ),
                                   child: SwitchListTile(
+                                    dense: esEscritorio,
                                     title: const Text(
                                       'Presencia de pelo de mascota en asientos/alfombras',
                                       style: TextStyle(fontWeight: FontWeight.w600),
                                     ),
                                     subtitle: const Text(
                                       'Activa ReglaPeloMascotaStrategy si tiempo >= 60 min y el modelo predice express/básico',
-                                      style: TextStyle(fontSize: 12.5),
+                                      style: TextStyle(fontSize: 12),
                                     ),
                                     secondary: const Icon(
                                       Icons.pets_rounded,
@@ -478,7 +487,7 @@ class _FormularioRecomendacionViewState
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        SizedBox(height: esEscritorio ? 12 : 18),
 
                         if (widget.controller.errorRecomendacion != null)
                           Padding(
@@ -493,7 +502,7 @@ class _FormularioRecomendacionViewState
                           ),
 
                         SizedBox(
-                          height: 54,
+                          height: esEscritorio ? 48 : 54,
                           child: FilledButton.icon(
                             onPressed: cargando ? null : _enviarFormulario,
                             icon: cargando

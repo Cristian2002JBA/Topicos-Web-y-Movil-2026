@@ -446,11 +446,12 @@ class _FormularioRecomendacionViewState
                                 const SizedBox(height: 16),
 
                                 // Switch de presencia de pelo de mascota
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: AutolavadoColors.canvasBg,
+                                Material(
+                                  color: AutolavadoColors.canvasBg,
+                                  clipBehavior: Clip.antiAlias,
+                                  shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: AutolavadoColors.brandBorder),
+                                    side: const BorderSide(color: AutolavadoColors.brandBorder),
                                   ),
                                   child: SwitchListTile(
                                     title: const Text(

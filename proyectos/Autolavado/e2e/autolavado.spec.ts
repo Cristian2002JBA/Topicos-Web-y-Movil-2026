@@ -23,6 +23,7 @@ async function guardarCaptura(page: Page, testInfo: TestInfo, nombre: string) {
  */
 async function clickFlutter(locator: Locator) {
   await locator.waitFor({ state: 'visible', timeout: 15000 });
+  await locator.scrollIntoViewIfNeeded();
   await locator.click({ force: true });
 }
 
@@ -207,11 +208,11 @@ test.describe('Autolavado — Pruebas UI End-to-End (Flutter Web)', () => {
       clickFlutter(page.getByRole('checkbox', { name: 'LAV-8F3A12' }).first()),
     ]);
 
-    await expect(page.getByRole('textbox', { name: /Juan Pérez/ })).toBeVisible({ timeout: 10000 });
+    await expect(flutterLabel(page, 'Juan Pérez')).toBeVisible({ timeout: 10000 });
     await expect(flutterLabel(page, 'Lavado Express Exterior')).toBeVisible();
     await guardarCaptura(page, testInfo, '05_consulta_folio_valido');
 
-    const folioInput = page.getByRole('textbox', { name: 'Folio de Orden', exact: true });
+    const folioInput = page.getByRole('textbox', { name: /Folio de Orden/i });
     await clickFlutter(folioInput);
     await folioInput.fill('LAV-000000');
 

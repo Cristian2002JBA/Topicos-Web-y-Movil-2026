@@ -1,0 +1,17 @@
+{
+  "modelo": "arbol",
+  "distancia_km": 12.64,
+  "peso_kg": 0.31,
+  "largo_cm": 18.0,
+  "ancho_cm": 12.0,
+  "alto_cm": 8.0,
+  "volumen_l": 1.73,
+  "fragil": 0,
+  "refrigerado": 0,
+  "valor_declarado_mxn": 450,
+  "prioridad": "normal",
+  "zona_destino": "residencial",
+  "clima": "despejado",
+  "hora_salida": 3,
+  "trafico": "bajo"
+}

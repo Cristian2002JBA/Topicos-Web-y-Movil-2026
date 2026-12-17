@@ -1,0 +1,6 @@
+Problema: Un guardia de seguridad revisa espacios libres de un estacionamiento de forma continua. Hay que elegir el patrón de diseño y el stack técnico para una aplicación que automatice esa tarea.
+
+Propuesta:
+Usaría una arquitectura orientada a eventos (Observer / Event-Driven). Cada sensor o cámara emite un evento cuando un cajón cambia de ocupado a libre y la pantalla del guardia se actualiza al instante sin recargar a mano.
+
+Para visión por computadora elegiría Python por el ecosistema de OpenCV y YOLO. Para el panel web y la API usaría Laravel o FastAPI, y PostgreSQL como base de datos relacional para registrar el historial de entradas, salidas y ocupación por cajón.
